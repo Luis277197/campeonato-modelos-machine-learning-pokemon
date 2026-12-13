@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campeonato de Modelos — Teachable Machine</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#0b1018; --panel:#151e2b; --panel2:#0e1622; --line:#314056;
+    --text:#f3f7fc; --muted:#b5c1d2; --accent:#7dd3fc; --green:#86efac;
+    --red:#fca5a5; --gold:#fcd34d;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif; }
+  header { padding:24px clamp(16px,3vw,44px); background:#111a27; border-bottom:1px solid var(--line); }
+  header h1 { margin:0 0 6px; font-size:clamp(1.65rem,3.4vw,2.8rem); letter-spacing:-.025em; }
+  header p { margin:0; color:var(--muted); max-width:1000px; }
+  main { max-width:1700px; margin:auto; padding:clamp(12px,2.2vw,30px); display:grid; gap:18px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:clamp(14px,1.8vw,22px); min-width:0; }
+  h2 { margin:0 0 12px; font-size:clamp(1.12rem,1.6vw,1.45rem); }
+  h3 { font-size:1rem; margin:16px 0 8px; }
+  .sub { color:var(--muted); font-size:.92rem; line-height:1.45; margin:0 0 12px; }
+  label { display:block; color:var(--muted); font-size:.92rem; margin:10px 0 5px; }
+  input[type=text], input[type=url] { display:block; width:100%; border:1px solid #465772; background:#0a111c; color:var(--text); border-radius:9px; padding:11px 12px; font:inherit; }
+  input[type=file] { width:100%; max-width:100%; color:var(--muted); padding:8px 0; font:inherit; }
+  button { border:0; border-radius:10px; background:var(--accent); color:#08202b; padding:11px 15px; font:inherit; font-weight:750; cursor:pointer; }
+  button.secondary { background:#34445b; color:#fff; }
+  button.danger { background:#7f1d1d; color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .row > button { flex:0 0 auto; }
+  .grow { flex:1 1 220px; min-width:0; }
+  .status { border-radius:10px; background:var(--panel2); padding:10px 12px; color:var(--muted); line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .status.ok { color:var(--green); }
+  .status.error { color:var(--red); }
+  .small { color:var(--muted); font-size:.84rem; line-height:1.45; }
+  code { background:#0a111c; padding:2px 5px; border-radius:4px; color:#c4e8ff; }
+  .teams { display:grid; gap:8px; margin-top:12px; }
+  .team { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; border:1px solid #35455b; background:#0e1622; border-radius:10px; padding:11px; }
+  .team strong { overflow-wrap:anywhere; }
+  .team .url { overflow-wrap:anywhere; color:var(--muted); font-size:.78rem; margin-top:3px; }
+  .layout { display:grid; grid-template-columns:minmax(330px,.78fr) minmax(0,1.22fr); gap:18px; align-items:start; }
+  .right-col { display:grid; gap:18px; min-width:0; }
+  .preview-zone { background:#080d14; border:1px dashed #4b5d74; border-radius:12px; min-height:190px; display:flex; align-items:center; justify-content:center; padding:8px; }
+  #preview { display:none; max-width:100%; max-height:44vh; object-fit:contain; }
+  .empty-preview { text-align:center; color:#94a3b8; padding:28px 10px; }
+  .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:12px 0; }
+  .stat { background:var(--panel2); border:1px solid #2d3c51; border-radius:11px; padding:12px; }
+  .stat .value { display:block; font-size:clamp(1.2rem,2vw,1.8rem); font-weight:850; font-variant-numeric:tabular-nums; }
+  .stat .label { color:var(--muted); font-size:.8rem; }
+  .table-wrap { overflow-x:auto; width:100%; }
+  table { width:100%; border-collapse:collapse; min-width:650px; }
+  th,td { border-bottom:1px solid #334258; text-align:left; padding:10px 9px; vertical-align:top; }
+  th { font-size:.82rem; text-transform:uppercase; letter-spacing:.035em; color:var(--muted); white-space:nowrap; }
+  td { font-size:.93rem; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .rank { display:inline-flex; width:30px; height:30px; border-radius:50%; align-items:center; justify-content:center; background:#2b3a50; font-weight:850; }
+  .rank.first { background:var(--gold); color:#332500; }
+  .pred { font-weight:800; }
+  .confidence { font-weight:850; font-variant-numeric:tabular-nums; }
+  .correct { color:var(--green); font-weight:800; }
+  .wrong { color:var(--red); font-weight:800; }
+  .points { font-weight:900; font-variant-numeric:tabular-nums; }
+  details { margin-top:7px; }
+  summary { cursor:pointer; font-size:.82rem; color:#b8cbe0; }
+  .all-probs { color:var(--muted); font-size:.8rem; line-height:1.45; margin-top:5px; overflow-wrap:anywhere; }
+  .pill { display:inline-block; background:#2a394e; border-radius:999px; padding:3px 9px; font-size:.8rem; }
+  .section-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .log { display:grid; gap:8px; }
+  .log-item { border:1px solid #35455b; background:#0e1622; border-radius:10px; padding:11px 12px; }
+  .log-item strong { display:block; }
+  .log-item p { margin:4px 0 0; color:var(--muted); font-size:.84rem; }
+  footer { text-align:center; color:var(--muted); padding:0 18px 28px; font-size:.82rem; }
+  @media (max-width:950px) { .layout { grid-template-columns:1fr; } .right-col { grid-template-columns:1fr; } }
+  @media (max-width:560px) {
+    .stats { grid-template-columns:1fr; }
+    .team { grid-template-columns:1fr; }
+    .team button { justify-self:start; }
+  }
+  @media (min-width:1200px) {
+    main { grid-template-columns:minmax(360px,.82fr) minmax(0,1.5fr); }
+    .intro-panel { grid-column:1/-1; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏆 Campeonato de Modelos de IA</h1>
+  <p>Google Teachable Machine · uma mesma imagem de desafio para todos os grupos · pontos pela confiança somente quando a classificação está correta</p>
+</header>
+
+<main>
+  <section class="panel intro-panel">
+    <h2>Regra de pontuação</h2>
+    <p class="sub" style="margin-bottom:0">Você informa manualmente a classe correta de cada imagem. Para cada grupo, se a previsão de maior probabilidade corresponder à classe correta, o grupo recebe essa probabilidade convertida em pontos (por exemplo, 60% = 60 pontos). Se a previsão estiver errada, recebe 0 ponto. O placar soma os pontos de todas as rodadas.</p>
+  </section>
+
+  <div class="layout">
+    <div class="right-col">
+      <section class="panel">
+        <h2>1. Cadastrar os modelos</h2>
+        <p class="sub">Para cada grupo, digite o nome que você quer exibir e cole o link hospedado pelo Teachable Machine. Os nomes das equipes são definidos aqui pelo professor.</p>
+        <label for="teamName">Nome do grupo</label>
+        <input id="teamName" type="text" placeholder="Ex.: Grupo A">
+        <label for="modelUrl">Link do modelo</label>
+        <input id="modelUrl" type="url" placeholder="https://teachablemachine.withgoogle.com/models/ID/">
+        <div class="row" style="margin-top:12px">
+          <button id="addTeam">Adicionar grupo</button>
+          <button id="clearTeams" class="secondary">Apagar equipes</button>
+        </div>
+        <div id="teamStatus" class="status" style="margin-top:12px">Cadastre o primeiro grupo para começar.</div>
+        <div id="teamList" class="teams"></div>
+        <p class="small" style="margin-top:12px">O programa não importa automaticamente as entregas do Classroom: copie os links entregues pelos alunos e cadastre cada um aqui. Links e placar ficam guardados neste navegador neste computador.</p>
+      </section>
+
+      <section class="panel">
+        <h2>2. Imagem e resposta correta</h2>
+        <p class="sub">Em cada rodada, escolha a imagem e escreva a classe que ela realmente representa. A resposta correta é usada para calcular a pontuação.</p>
+        <label for="imageFile">Imagem de desafio</label>
+        <input id="imageFile" type="file" accept="image/*">
+        <div class="preview-zone" style="margin-top:8px">
+          <div id="emptyPreview" class="empty-preview">A imagem de teste aparecerá aqui.</div>
+          <img id="preview" alt="Imagem selecionada para o desafio">
+        </div>
+        <div id="imageInfo" class="small" style="margin-top:8px">Nenhuma imagem selecionada.</div>
+        <label for="expectedClass">Classe correta desta imagem</label>
+        <input id="expectedClass" type="text" placeholder="Ex.: Pikachu">
+        <p class="small">A comparação ignora maiúsculas/minúsculas, acentos e espaços extras. O rótulo precisa corresponder ao nome da classe que o modelo prevê.</p>
+        <div class="section-actions">
+          <button id="runRound" disabled>Testar todos os modelos e pontuar</button>
+        </div>
+        <div id="runStatus" class="status" style="margin-top:12px">Adicione pelo menos um modelo, selecione uma imagem e informe a classe correta.</div>
+      </section>
+    </div>
+
+    <div class="right-col">
+      <section class="panel">
+        <h2>3. Comparação da rodada</h2>
+        <div class="stats">
+          <div class="stat"><span id="roundNumber" class="value">0</span><span class="label">Rodadas concluídas</span></div>
+          <div class="stat"><span id="modelsCount" class="value">0</span><span class="label">Modelos cadastrados</span></div>
+          <div class="stat"><span id="testedCount" class="value">—</span><span class="label">Modelos testados nesta rodada</span></div>
+        </div>
+        <div id="roundSummary" class="status">Depois da classificação, esta área mostrará o resultado de cada grupo para a mesma imagem.</div>
+        <div class="table-wrap" style="margin-top:12px">
+          <table>
+            <thead>
+              <tr>
+                <th>Grupo</th><th>Previsão</th><th class="num">Confiança da previsão</th><th>Resultado</th><th class="num">Pontos ganhos</th>
+              </tr>
+            </thead>
+            <tbody id="roundBody"><tr><td colspan="5" class="small">Nenhuma rodada executada ainda.</td></tr></tbody>
+          </table>
+        </div>
+        <p class="small" style="margin-top:10px">Abra “Todas as classes” em cada linha para ver as probabilidades produzidas pelo modelo, não somente a classe de maior pontuação.</p>
+      </section>
+
+      <section class="panel">
+        <h2>4. Ranking acumulado</h2>
+        <p class="sub">A classificação é ordenada por pontos acumulados. Em caso de empate, aparecem primeiro os grupos com mais acertos e, persistindo o empate, maior taxa de acerto.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Pos.</th><th>Grupo</th><th class="num">Pontos</th><th class="num">Acertos</th><th class="num">Testes</th><th class="num">Taxa de acerto</th></tr></thead>
+            <tbody id="leaderboardBody"><tr><td colspan="6" class="small">Cadastre os modelos para montar o ranking.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="section-actions">
+          <button id="exportLeaderboard" class="secondary">Baixar ranking CSV</button>
+          <button id="exportHistory" class="secondary">Baixar histórico CSV</button>
+          <button id="resetChampionship" class="danger">Zerar campeonato</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>5. Histórico de rodadas</h2>
+        <p class="sub">Cada execução fica registrada com a imagem, a classe correta e os resultados dos modelos. O histórico pode ser baixado em CSV.</p>
+        <div id="historyList" class="log"><div class="small">Ainda não há rodadas registradas.</div></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel intro-panel">
+    <h2>Roteiro rápido para o professor</h2>
+    <ol>
+      <li>Peça aos grupos que exportem em <b>TensorFlow.js → Upload my model</b> e entreguem o link pelo Google Classroom.</li>
+      <li>Cadastre o nome e o link de cada grupo antes da aula; o painel tentará carregar cada modelo na primeira utilização.</li>
+      <li>Para cada desafio, escolha uma imagem e preencha a classe correta (por exemplo, “Pikachu”).</li>
+      <li>Clique em <b>Testar todos os modelos e pontuar</b>. Todos recebem a mesma imagem; o programa apresenta a previsão e as probabilidades de cada um e atualiza o ranking automaticamente.</li>
+      <li>Repita com novas imagens. No fim, baixe o ranking e o histórico em CSV.</li>
+    </ol>
+    <p class="small">Recomendações: teste previamente todos os links e use imagens que não fizeram parte do treinamento. O painel precisa de internet para carregar a biblioteca do TensorFlow.js e os modelos hospedados. As probabilidades são estimativas do modelo, não garantias de acerto. Os dados de equipes, pontuações e histórico são armazenados localmente no navegador; exporte os CSVs para manter uma cópia.</p>
+  </section>
+</main>
+<footer>Aplicação local para demonstração em sala de aula. Não importa automaticamente as entregas do Classroom; o cadastro dos links é manual.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const STORAGE_KEY = "teachable_machine_championship_v2";
+  let teams = [];
+  let history = [];
+  let nextRoundId = 1;
+  let currentImage = null;
+  let currentImageName = "";
+  let isRunning = false;
+
+  const num = value => Number(value || 0);
+  const pct = value => `${(num(value) * 100).toFixed(2)}%`;
+  const pointsText = value => num(value).toFixed(2);
+  const normalize = value => String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase("pt-BR");
+
+  function saveState() {
+    try {
+      const safeTeams = teams.map(t => ({
+        id: t.id, name: t.name, url: t.url,
+        attempts: t.attempts, correct: t.correct, totalPoints: t.totalPoints
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        teams: safeTeams, history, nextRoundId
+      }));
+    } catch (err) {
+      console.warn("Não foi possível salvar os dados localmente.", err);
+    }
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (Array.isArray(data.teams)) {
+        teams = data.teams.map(t => ({
+          ...t, model: null, attempts: num(t.attempts),
+          correct: num(t.correct), totalPoints: num(t.totalPoints)
+        }));
+      }
+      history = Array.isArray(data.history) ? data.history : [];
+      nextRoundId = num(data.nextRoundId) || 1;
+    } catch (err) {
+      console.warn("Não foi possível recuperar os dados salvos.", err);
+    }
+  }
+
+  function setStatus(id, message, type = "") {
+    const el = $(id);
+    el.textContent = message;
+    el.className = "status" + (type ? " " + type : "");
+  }
+
+  function normalizeUrl(value) {
+    let parsed;
+    try { parsed = new URL(value.trim()); }
+    catch (_) { throw new Error("Cole uma URL válida do modelo hospedado."); }
+    if (parsed.protocol !== "https:" ||
+        parsed.hostname.toLowerCase() !== "teachablemachine.withgoogle.com" ||
+        !parsed.pathname.startsWith("/models/") ||
+        parsed.pathname.split("/").filter(Boolean).length < 2) {
+      throw new Error("Use o link hospedado pelo Teachable Machine, parecido com https://teachablemachine.withgoogle.com/models/ID/");
+    }
+    parsed.search = "";
+    parsed.hash = "";
+    if (!parsed.pathname.endsWith("/")) parsed.pathname += "/";
+    return parsed.toString();
+  }
+
+  function orderedTeams() {
+    return [...teams].sort((a, b) =>
+      num(b.totalPoints) - num(a.totalPoints) ||
+      num(b.correct) - num(a.correct) ||
+      (b.attempts ? b.correct / b.attempts : 0) - (a.attempts ? a.correct / a.attempts : 0) ||
+      a.name.localeCompare(b.name, "pt-BR")
+    );
+  }
+
+  function renderTeams() {
+    const list = $("teamList");
+    list.innerHTML = "";
+    teams.forEach(team => {
+      const item = document.createElement("div");
+      item.className = "team";
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = team.name;
+      const link = document.createElement("div");
+      link.className = "url";
+      link.textContent = team.url;
+      const score = document.createElement("div");
+      score.className = "small";
+      score.textContent = `Pontos: ${pointsText(team.totalPoints)} · Testes: ${team.attempts}`;
+      info.append(name, link, score);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "danger";
+      remove.textContent = "Remover";
+      remove.disabled = isRunning;
+      remove.addEventListener("click", () => {
+        if (!confirm(`Remover "${team.name}" e sua pontuação do ranking? O histórico antigo não será apagado.`)) return;
+        teams = teams.filter(t => t.id !== team.id);
+        renderAll();
+        saveState();
+        setStatus("teamStatus", `Grupo "${team.name}" removido do ranking.`);
+      });
+      item.append(info, remove);
+      list.append(item);
+    });
+    $("modelsCount").textContent = String(teams.length);
+    $("runRound").disabled = isRunning || !teams.length || !currentImage || !$("expectedClass").value.trim();
+    if (!teams.length) {
+      list.innerHTML = '<div class="small">Nenhum grupo cadastrado.</div>';
+    }
+  }
+
+  function renderLeaderboard() {
+    const body = $("leaderboardBody");
+    body.innerHTML = "";
+    const ranked = orderedTeams();
+    if (!ranked.length) {
+      body.innerHTML = '<tr><td colspan="6" class="small">Cadastre os modelos para montar o ranking.</td></tr>';
+      return;
+    }
+    ranked.forEach((team, index) => {
+      const tr = document.createElement("tr");
+      const rankTd = document.createElement("td");
+      const rank = document.createElement("span");
+      rank.className = "rank" + (index === 0 && num(team.attempts) > 0 ? " first" : "");
+      rank.textContent = String(index + 1);
+      rankTd.append(rank);
+      const name = document.createElement("td"); name.textContent = team.name;
+      const points = document.createElement("td"); points.className = "num points"; points.textContent = pointsText(team.totalPoints);
+      const correct = document.createElement("td"); correct.className = "num"; correct.textContent = String(team.correct);
+      const attempts = document.createElement("td"); attempts.className = "num"; attempts.textContent = String(team.attempts);
+      const rate = document.createElement("td"); rate.className = "num"; rate.textContent = team.attempts ? `${(team.correct / team.attempts * 100).toFixed(1)}%` : "—";
+      tr.append(rankTd, name, points, correct, attempts, rate);
+      body.append(tr);
+    });
+  }
+
+  function renderHistory() {
+    const el = $("historyList");
+    el.innerHTML = "";
+    if (!history.length) {
+      el.innerHTML = '<div class="small">Ainda não há rodadas registradas.</div>';
+      $("roundNumber").textContent = "0";
+      return;
+    }
+    const rounds = [];
+    const seen = new Set();
+    // History entries are stored one per model per round.
+    history.slice().reverse().forEach(entry => {
+      if (!seen.has(entry.roundId)) {
+        seen.add(entry.roundId);
+        rounds.push(entry);
+      }
+    });
+    $("roundNumber").textContent = String(rounds.length);
+    rounds.slice(0, 12).forEach(entry => {
+      const card = document.createElement("div");
+      card.className = "log-item";
+      const title = document.createElement("strong");
+      title.textContent = `Rodada ${entry.roundId}: ${entry.imageName}`;
+      const note = document.createElement("p");
+      const sameRound = history.filter(h => h.roundId === entry.roundId);
+      const earned = sameRound.reduce((sum, h) => sum + num(h.points), 0);
+      const accurate = sameRound.filter(h => h.correct).length;
+      note.textContent = `Classe correta: ${entry.expectedClass} · ${accurate}/${sameRound.length} modelos acertaram · ${pointsText(earned)} pontos distribuídos · ${entry.date}`;
+      card.append(title, note);
+      el.append(card);
+    });
+  }
+
+  function renderAll() {
+    renderTeams();
+    renderLeaderboard();
+    renderHistory();
+  }
+
+  function addProbabilitiesDetails(predictions) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Todas as classes";
+    const content = document.createElement("div");
+    content.className = "all-probs";
+    content.textContent = predictions
+      .map(p => `${p.className}: ${pct(p.probability)}`)
+      .join(" · ");
+    details.append(summary, content);
+    return details;
+  }
+
+  function addRoundRow(body, team, data) {
+    const tr = document.createElement("tr");
+    const group = document.createElement("td");
+    group.textContent = team.name;
+
+    const predCell = document.createElement("td");
+    if (data.error) {
+      predCell.textContent = "Falha ao executar";
+      predCell.className = "wrong";
+    } else {
+      const pred = document.createElement("div");
+      pred.className = "pred";
+      pred.textContent = data.predicted;
+      predCell.append(pred);
+      predCell.append(addProbabilitiesDetails(data.predictions));
+    }
+
+    const conf = document.createElement("td");
+    conf.className = "num confidence";
+    conf.textContent = data.error ? "—" : pct(data.confidence);
+
+    const result = document.createElement("td");
+    result.className = data.error ? "wrong" : (data.correct ? "correct" : "wrong");
+    result.textContent = data.error ? "Não pontuado" : (data.correct ? "ACERTO" : "ERRO");
+
+    const points = document.createElement("td");
+    points.className = "num points";
+    points.textContent = data.error ? "—" : pointsText(data.points);
+
+    tr.append(group, predCell, conf, result, points);
+    body.append(tr);
+  }
+
+  async function ensureModel(team) {
+    if (!team.model) {
+      setStatus("runStatus", `Carregando o modelo de ${team.name}...`);
+      team.model = await tmImage.load(team.url + "model.json", team.url + "metadata.json");
+    }
+    return team.model;
+  }
+
+  async function runRound() {
+    if (isRunning) return;
+    const expected = $("expectedClass").value.trim();
+    if (!teams.length || !currentImage || !expected) {
+      setStatus("runStatus", "Cadastre pelo menos um grupo, escolha a imagem e preencha a classe correta.", "error");
+      return;
+    }
+    if (!window.tmImage || !window.tf) {
+      setStatus("runStatus", "As bibliotecas não carregaram. Verifique a conexão com a internet e recarregue a página.", "error");
+      return;
+    }
+
+    isRunning = true;
+    renderTeams();
+    $("roundBody").innerHTML = "";
+    $("testedCount").textContent = "0";
+    $("roundSummary").textContent = `Imagem: ${currentImageName} · Classe correta: ${expected}. Executando modelos...`;
+    setStatus("runStatus", "Iniciando rodada. Cada grupo receberá a mesma imagem.", "");
+    const roundId = nextRoundId++;
+    const now = new Date();
+    const date = now.toLocaleString("pt-BR");
+    let successCount = 0;
+    let correctCount = 0;
+    let totalPointsThisRound = 0;
+    const thisRound = [];
+    const body = $("roundBody");
+    const roundTeams = [...teams];
+
+    for (const team of roundTeams) {
+      const placeholder = document.createElement("tr");
+      const placeholderCell = document.createElement("td");
+      placeholderCell.colSpan = 5;
+      placeholderCell.textContent = `Testando ${team.name}...`;
+      placeholderCell.className = "small";
+      body.append(placeholder);
+      try {
+        const model = await ensureModel(team);
+        const raw = await model.predict(currentImage);
+        const predictions = [...raw].sort((a,b) => b.probability - a.probability);
+        if (!predictions.length) throw new Error("O modelo não retornou previsões.");
+        const top = predictions[0];
+        const isCorrect = normalize(top.className) === normalize(expected);
+        const earned = isCorrect ? top.probability * 100 : 0;
+        team.attempts += 1;
+        if (isCorrect) team.correct += 1;
+        team.totalPoints += earned;
+        const entry = {
+          roundId, date, imageName: currentImageName, expectedClass: expected,
+          teamId: team.id, teamName: team.name, predicted: top.className,
+          confidence: top.probability, correct: isCorrect, points: earned,
+          probabilities: predictions.map(p => ({className:p.className, probability:p.probability}))
+        };
+        thisRound.push(entry);
+        history.push(entry);
+        successCount++;
+        if (isCorrect) correctCount++;
+        totalPointsThisRound += earned;
+        placeholder.remove();
+        addRoundRow(body, team, {
+          predicted: top.className, confidence: top.probability,
+          correct: isCorrect, points: earned, predictions
+        });
+        $("testedCount").textContent = String(successCount);
+        setStatus("runStatus", `Rodada ${roundId}: ${team.name} — ${top.className} (${pct(top.probability)}); ${isCorrect ? `acerto, +${pointsText(earned)} pontos` : "erro, +0 ponto"}.`, isCorrect ? "ok" : "");
+        renderLeaderboard();
+        // Pausa curta para tornar a sequência legível no projetor.
+        await new Promise(resolve => setTimeout(resolve, 350));
+      } catch (error) {
+        console.error(error);
+        placeholder.remove();
+        addRoundRow(body, team, {error:true});
+        setStatus("runStatus", `Não foi possível testar ${team.name}. Verifique o link e a conexão. O grupo não recebeu pontuação nesta rodada. Detalhe: ${error.message || error}`, "error");
+      }
+    }
+
+    $("roundSummary").textContent =
+      `Imagem: ${currentImageName} · Resposta correta: ${expected} · Modelos executados: ${successCount}/${roundTeams.length} · Acertos: ${correctCount} · Pontos distribuídos nesta rodada: ${pointsText(totalPointsThisRound)}.`;
+    if (!successCount) {
+      setStatus("runStatus", "Nenhum modelo pôde ser executado. Confira os links, a conexão e tente novamente.", "error");
+    } else {
+      setStatus("runStatus", `Rodada ${roundId} concluída. ${successCount} modelos executados; ${correctCount} acerto(s). O ranking foi atualizado automaticamente.`, "ok");
+    }
+
+    isRunning = false;
+    $("runRound").disabled = !teams.length || !currentImage || !$("expectedClass").value.trim();
+    saveState();
+    renderAll();
+  }
+
+  $("addTeam").addEventListener("click", () => {
+    const name = $("teamName").value.trim();
+    if (!name) { setStatus("teamStatus", "Digite o nome do grupo.", "error"); return; }
+    let url;
+    try { url = normalizeUrl($("modelUrl").value); }
+    catch (err) { setStatus("teamStatus", err.message, "error"); return; }
+    if (teams.some(t => t.url === url)) {
+      setStatus("teamStatus", "Esse link já está cadastrado. Cada equipe deve usar seu próprio link.", "error");
+      return;
+    }
+    if (teams.some(t => normalize(t.name) === normalize(name))) {
+      setStatus("teamStatus", "Já existe um grupo com esse nome. Use um nome diferente.", "error");
+      return;
+    }
+    teams.push({
+      id: (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`),
+      name, url, model:null, attempts:0, correct:0, totalPoints:0
+    });
+    $("teamName").value = "";
+    $("modelUrl").value = "";
+    setStatus("teamStatus", `Grupo "${name}" cadastrado. O modelo será carregado no primeiro teste.`, "ok");
+    renderAll();
+    saveState();
+  });
+
+  $("clearTeams").addEventListener("click", () => {
+    if (!confirm("Apagar todas as equipes e seus pontos? O histórico antigo permanecerá no histórico, mas as equipes serão removidas do ranking.")) return;
+    teams = [];
+    renderAll();
+    saveState();
+    setStatus("teamStatus", "Todas as equipes foram removidas.");
+  });
+
+  $("imageFile").addEventListener("change", event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setStatus("runStatus", "Selecione um arquivo de imagem válido.", "error");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const preview = $("preview");
+    preview.onload = () => URL.revokeObjectURL(url);
+    preview.onerror = () => {
+      URL.revokeObjectURL(url);
+      setStatus("runStatus", "Não foi possível abrir esta imagem.", "error");
+    };
+    preview.src = url;
+    preview.style.display = "block";
+    $("emptyPreview").style.display = "none";
+    currentImage = preview;
+    currentImageName = file.name;
+    $("imageInfo").textContent = `Imagem selecionada: ${file.name}`;
+    renderTeams();
+  });
+
+  $("expectedClass").addEventListener("input", renderTeams);
+  $("runRound").addEventListener("click", runRound);
+
+  function downloadCsv(filename, rows) {
+    const csv = rows.map(row => row.map(value =>
+      `"${String(value ?? "").replace(/"/g, '""')}"`
+    ).join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  $("exportLeaderboard").addEventListener("click", () => {
+    const rows = [["Posição","Grupo","Pontos acumulados","Acertos","Testes válidos","Taxa de acerto","Link do modelo"]];
+    orderedTeams().forEach((t,i) => rows.push([
+      i+1, t.name, pointsText(t.totalPoints), t.correct, t.attempts,
+      t.attempts ? `${(t.correct/t.attempts*100).toFixed(2)}%` : "—", t.url
+    ]));
+    downloadCsv("ranking_campeonato_ia.csv", rows);
+  });
+
+  $("exportHistory").addEventListener("click", () => {
+    const rows = [["Rodada","Data","Imagem","Classe correta","Grupo","Previsão","Confiança da previsão (%)","Acertou","Pontos ganhos","Todas as classes"]];
+    history.forEach(h => rows.push([
+      h.roundId, h.date, h.imageName, h.expectedClass, h.teamName, h.predicted,
+      (num(h.confidence)*100).toFixed(2), h.correct ? "Sim" : "Não", pointsText(h.points),
+      (h.probabilities || []).map(p => `${p.className}: ${(num(p.probability)*100).toFixed(2)}%`).join(" | ")
+    ]));
+    downloadCsv("historico_campeonato_ia.csv", rows);
+  });
+
+  $("resetChampionship").addEventListener("click", () => {
+    if (!confirm("Zerar todos os pontos, testes e o histórico do campeonato? Esta ação não pode ser desfeita.")) return;
+    teams.forEach(t => { t.attempts = 0; t.correct = 0; t.totalPoints = 0; });
+    history = [];
+    nextRoundId = 1;
+    $("roundBody").innerHTML = '<tr><td colspan="5" class="small">Nenhuma rodada executada ainda.</td></tr>';
+    $("roundSummary").textContent = "Depois da classificação, esta área mostrará o resultado de cada grupo para a mesma imagem.";
+    $("testedCount").textContent = "—";
+    setStatus("runStatus", "Campeonato zerado. Os grupos e links foram mantidos.");
+    saveState();
+    renderAll();
+  });
+
+  loadState();
+  renderAll();
+  if (teams.length) {
+    setStatus("teamStatus", `Foram recuperados ${teams.length} grupo(s) salvos neste navegador.`, "ok");
+  }
+})();
+</script>
+</body>
+</html>
